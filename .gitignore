@@ -1,0 +1,13 @@
+bin/
+obj/
+publish/
+
+.vs/
+.vscode/
+*.user
+*.suo
+
+wwwroot/appsettings.json
+
+.DS_Store
+Thumbs.db
