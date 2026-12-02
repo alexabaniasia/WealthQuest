@@ -1,0 +1,44 @@
+@page "/learn"
+@implements IDisposable
+@inject GameStateService Game
+<div class="flex flex-col gap-5">
+    <div class="bg-white rounded-3xl shadow-sm p-6">
+        <h2 class="text-2xl font-extrabold">Learning Map</h2>
+        <p class="text-sm text-slate-500">Complete each lesson in order to unlock the skill quiz. Quizzes pay out virtual cash.</p>
+    </div>
+    @foreach (var s in Game.Skills)
+    {
+        var done = Game.CompletedFor(s.Id); var next = Game.NextStep(s); var quiz = Game.QuizDone.Contains(s.Id);
+        <section class="bg-white rounded-3xl shadow-sm p-6">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="w-11 h-11 rounded-2xl grid place-items-center @s.Tint"><Icon Name="@s.Emoji" Class="w-6 h-6" /></span>
+                <div><h3 class="font-extrabold">@s.Name</h3><p class="text-xs font-bold text-slate-400">@done.Count of @s.Lessons lessons • Quiz @(quiz ? "complete" : "pending")</p></div>
+            </div>
+            <div class="flex items-start">
+                @for (var i = 0; i < s.Lessons; i++)
+                {
+                    var idx = i; var ok = done.Contains(idx);
+                    <button disabled="@(idx > next)" @onclick="() => Open(s, idx)" class="flex flex-col items-center gap-2 w-28 disabled:opacity-40">
+                        <span class="w-12 h-12 rounded-full grid place-items-center font-extrabold @(ok ? "bg-emerald-500 text-white" : idx == next ? "bg-slate-800 text-white ring-4 ring-emerald-200" : "bg-slate-100 text-slate-400")">
+                            @if (ok) { <Icon Name="check" Class="w-5 h-5" /> } else { @(idx + 1) }
+                        </span>
+                        <span class="text-xs font-bold text-center leading-tight">@LearnBank.CardFor(s.Id, idx).Title</span>
+                    </button>
+                    <div class="h-1 flex-1 rounded-full mt-6 @(ok ? "bg-emerald-400" : "bg-slate-200")"></div>
+                }
+                <button disabled="@(next < s.Lessons)" @onclick="() => Open(s, s.Lessons)" class="flex flex-col items-center gap-2 w-28 disabled:opacity-40">
+                    <span class="w-12 h-12 rounded-full grid place-items-center @(quiz ? "bg-amber-400 text-white" : next == s.Lessons ? "bg-slate-800 text-white ring-4 ring-emerald-200" : "bg-slate-100 text-slate-400")"><Icon Name="@(quiz ? "award" : "target")" Class="w-5 h-5" /></span>
+                    <span class="text-xs font-bold text-center leading-tight">Skill Quiz</span>
+                </button>
+            </div>
+        </section>
+    }
+</div>
+@if (_flow is not null) { <LessonFlow @key="(_flow.Id, _at)" Skill="_flow" StartAt="_at" OnClose="() => _flow = null" /> }
+@code {
+    Skill? _flow; int _at;
+    void Open(Skill s, int at) { _at = at; _flow = s; }
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}

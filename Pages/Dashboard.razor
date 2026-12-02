@@ -1,0 +1,32 @@
+@page "/"
+@implements IDisposable
+@inject GameStateService Game
+<div class="flex flex-col gap-5">
+    <section class="rounded-3xl p-8 bg-gradient-to-br from-coral/30 via-white to-emerald-100 shadow-sm flex items-center justify-between">
+        <div class="max-w-md">
+            <p class="text-xs font-bold uppercase tracking-wide text-coral">Today's Real-World Challenge</p>
+            <h2 class="text-3xl font-extrabold mt-2 leading-tight">@Ch.Text</h2>
+            <button @onclick="() => Start(Game.Skills[Ch.Skill])" class="mt-5 rounded-full bg-slate-800 text-white font-bold px-7 py-3 hover:bg-slate-700">Start Challenge</button>
+        </div>
+        <div class="text-[120px] leading-none select-none drop-shadow-lg">🐷</div>
+    </section>
+    <div class="grid grid-cols-3 gap-5">
+        @foreach (var s in Game.Skills)
+        {
+            <SkillModuleCard Skill="s" Completed="Game.CompletedFor(s.Id)" QuizDone="Game.QuizDone.Contains(s.Id)" OnStart="() => Start(s)" />
+        }
+    </div>
+</div>
+@if (_flow is not null) { <LessonFlow @key="_flow.Id" Skill="_flow" StartAt="_at" OnClose="() => _flow = null" /> }
+@code {
+    Skill? _flow; int _at;
+    static readonly (string Text, int Skill)[] Challenges = {
+        ("Payday! Where does your first dollar go?", 0), ("A bank offers a free toaster with a $12 monthly fee. Worth it?", 1),
+        ("Your car just broke down. Can your wallet take the hit?", 2), ("Buy a new phone on credit, or invest that money?", 3),
+        ("The market just dropped 12%. Do you panic?", 4), ("Your side hustle earned $2,000. Who gets a cut?", 5) };
+    (string Text, int Skill) Ch => Challenges[Game.LocalToday.DayOfYear % Challenges.Length];
+    void Start(Skill s) { _at = Game.NextStep(s); _flow = s; }
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}

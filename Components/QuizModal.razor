@@ -1,0 +1,129 @@
+@inject GameStateService Game
+@inject IJSRuntime JS
+<ModalShell OnClose="OnClose">
+    <ChildContent>
+        @if (_done)
+        {
+            <div class="text-center pt-10">
+                <Icon Name="@(_ok == 5 ? "trophy" : "award")" Class="w-16 h-16 mx-auto text-amber-500" />
+                <h2 class="text-3xl font-extrabold mt-3">@_ok / 5 correct</h2>
+                @if (_practice) { <p class="text-slate-500 mt-2">Practice round: no money changed.</p> }
+                else { <p class="text-3xl font-extrabold tabular-nums mt-2 @(_net >= 0 ? "text-emerald-600" : "text-rose-500")">@(_net >= 0 ? "+" : "-")@Math.Abs(_net).ToString("C0") net</p> }
+                @if (_ok == 5) { <p class="mt-3 font-bold text-amber-600">Perfect score! Quiz Whiz badge progress unlocked.</p> }
+                <p class="text-sm text-slate-400 mt-3">Replays of a finished quiz are practice rounds.</p>
+            </div>
+        }
+        else
+        {
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-bold uppercase text-emerald-600">@Skill.Name • @(_i < 4 ? $"Question {_i + 1} of 5" : "Boss scenario")@(_practice ? " • Practice" : "")</p>
+                <span class="text-sm font-extrabold flex items-center gap-1"><Icon Name="flame" Class="w-4 h-4 text-orange-500" /> ×@Mult.ToString("0.#")</span>
+            </div>
+            @if (_i < 4)
+            {
+                <h2 class="text-xl font-extrabold mt-3">@Cur.Text</h2>
+                @if (!_practice)
+                {
+                    <p class="text-xs font-bold text-slate-400 mt-4">Wager (wallet @Game.VirtualBalance.ToString("C0")). Right = win, wrong = lose.</p>
+                    <div class="flex gap-2 mt-1">
+                        @foreach (var w in Wagers)
+                        {
+                            var amt = w;
+                            <button disabled="@(_picked is not null || amt > Game.VirtualBalance)" @onclick="() => _w = amt"
+                                    class="flex-1 rounded-full py-2 text-sm font-bold disabled:opacity-40 @(_w == amt ? "bg-slate-800 text-white" : "bg-slate-100")">@amt.ToString("C0")</button>
+                        }
+                    </div>
+                }
+                <div class="mt-4 flex flex-col gap-2.5">
+                    @for (var k = 0; k < 4; k++)
+                    {
+                        var kk = k;
+                        <button disabled="@(_picked is not null)" @onclick="() => Answer(kk)" class="text-left rounded-2xl px-5 py-3.5 font-semibold transition @Style(kk)">@Cur.Opts[_order[kk]]</button>
+                    }
+                </div>
+                @if (_picked is not null)
+                {
+                    var ok = _order[_picked.Value] == 0;
+                    <div class="pop mt-4 rounded-2xl p-4 @(ok ? "bg-emerald-50" : "bg-rose-50")">
+                        <p class="font-extrabold @(ok ? "text-emerald-600" : "text-rose-500")">@(ok ? "Correct!" : "Not quite.") @if (!_practice) { <span class="tabular-nums">@(_last >= 0 ? "+" : "-")@Math.Abs(_last).ToString("C0")</span> }</p>
+                        <p class="text-sm mt-1">@Cur.Why</p>
+                    </div>
+                }
+            }
+            else
+            {
+                <h2 class="text-xl font-extrabold mt-3">@_sc.Prompt</h2>
+                <p class="text-xs font-bold text-slate-400 mt-1">Real-world decision. Your choice changes your wallet (@Game.VirtualBalance.ToString("C0")).</p>
+                <div class="mt-4 flex flex-col gap-2.5">
+                    @for (var k = 0; k < _sc.Choices.Length; k++)
+                    {
+                        var kk = k;
+                        <button disabled="@(_picked is not null)" @onclick="() => Choose(kk)" class="text-left rounded-2xl px-5 py-3.5 font-semibold transition @SStyle(kk)">@_sc.Choices[kk].Text</button>
+                    }
+                </div>
+                @if (_picked is not null)
+                {
+                    var c = _sc.Choices[_picked.Value];
+                    <div class="pop mt-4 rounded-2xl p-4 @(c.Delta >= 0 ? "bg-emerald-50" : "bg-rose-50")">
+                        @if (!_practice) { <p class="font-extrabold tabular-nums @(c.Delta >= 0 ? "text-emerald-600" : "text-rose-500")">@(c.Delta >= 0 ? "+" : "-")@Math.Abs(c.Delta).ToString("C0") • +@c.Xp XP</p> }
+                        <p class="text-sm mt-1">@c.Feedback</p>
+                    </div>
+                }
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <button @onclick="OnClose" class="rounded-full px-5 py-2.5 font-bold text-slate-500 hover:bg-slate-200">@(_done ? "Done" : "Quit")</button>
+        @if (_picked is not null && !_done) { <button @onclick="Next" class="rounded-full px-6 py-2.5 font-bold bg-slate-800 text-white hover:bg-slate-700">@(_i == 4 ? "Finish quiz" : "Next question")</button> }
+    </Footer>
+</ModalShell>
+@code {
+    [Parameter, EditorRequired] public Skill Skill { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    static readonly int[] Wagers = { 50, 100, 250, 500 };
+    Q[] _qs = Array.Empty<Q>(); Scenario _sc = default!; List<int> _order = new();
+    int _i, _ok, _combo, _w = 100; int? _picked; decimal _last, _net; bool _done, _practice;
+    Q Cur => _qs[_i];
+    decimal Mult => _combo >= 3 ? 2m : _combo == 2 ? 1.5m : 1m;
+
+    protected override void OnInitialized()
+    {
+        _qs = LearnBank.Quizzes[Skill.Id].Concat(QuizMore.Pool[Skill.Id]).OrderBy(_ => Random.Shared.Next()).Take(4).ToArray(); _sc = ContentBank.For(Skill, Game.QuizDone.Contains(Skill.Id) ? Random.Shared.Next(Skill.Lessons) : 0);
+        _practice = Game.QuizDone.Contains(Skill.Id); Shuffle();
+    }
+    void Shuffle() => _order = Enumerable.Range(0, 4).OrderBy(_ => Random.Shared.Next()).ToList();
+    string Style(int k) => _picked is null ? "bg-slate-100 hover:bg-slate-200"
+        : _order[k] == 0 ? "bg-emerald-500 text-white" : k == _picked ? "bg-rose-400 text-white" : "bg-slate-50 text-slate-300";
+    bool Best(int k) => _sc.Choices[k].Xp == _sc.Choices.Max(x => x.Xp);
+    string SStyle(int k) => _picked is null ? "bg-slate-100 hover:bg-slate-200"
+        : Best(k) ? "bg-emerald-500 text-white" : k == _picked ? "bg-rose-400 text-white" : "bg-slate-50 text-slate-300";
+
+    void Answer(int k)
+    {
+        if (!_practice) Game.QuizAttempt(Skill);
+        _picked = k; var ok = _order[k] == 0;
+        var wager = _practice ? 0 : Math.Min(_w, (int)Game.VirtualBalance);
+        _last = ok ? Math.Round(wager * Mult) : -wager;
+        _ = JS.InvokeVoidAsync("wqSound", ok ? "ok" : "bad");
+        if (ok) { _ok++; _combo++; } else _combo = 0;
+        _net += _last;
+        if (!_practice) Game.QuizAnswer(Skill, _last, ok ? 30 : 5, $"{Skill.Name} quiz Q{_i + 1}");
+    }
+
+    void Choose(int k)
+    {
+        if (!_practice) Game.QuizAttempt(Skill);
+        _picked = k; var c = _sc.Choices[k];
+        _ = JS.InvokeVoidAsync("wqSound", Best(k) ? "ok" : "bad");
+        if (Best(k)) _ok++;
+        if (_practice) return;
+        _net += Math.Max(c.Delta, -Game.VirtualBalance); Game.QuizAnswer(Skill, c.Delta, c.Xp, $"{Skill.Name} scenario");
+    }
+
+    void Next()
+    {
+        _picked = null;
+        if (_i == 4) { _done = true; if (_ok == 5) _ = JS.InvokeVoidAsync("wqCelebrate"); Game.QuizFinished(Skill, _ok == 5); return; }
+        _i++; Shuffle();
+    }
+}

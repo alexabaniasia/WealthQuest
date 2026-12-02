@@ -1,0 +1,39 @@
+@inject GameStateService Game
+@if (_phase == 0)
+{
+    var card = LearnBank.CardFor(Skill.Id, _step);
+    <ModalShell OnClose="OnClose">
+        <ChildContent>
+            <div class="flex items-center gap-3">
+                <span class="w-11 h-11 rounded-2xl grid place-items-center @Skill.Tint"><Icon Name="@Skill.Emoji" Class="w-6 h-6" /></span>
+                <div><p class="text-xs font-bold uppercase text-emerald-600">Lesson @(_step + 1) of @Skill.Lessons</p><h2 class="text-xl font-extrabold leading-tight">@Skill.Name</h2></div>
+            </div>
+            <div class="mt-6 rounded-3xl bg-emerald-50 p-7">
+                <Icon Name="@card.Emoji" Class="w-10 h-10 text-emerald-600" />
+                <h3 class="text-2xl font-extrabold mt-3">@card.Title</h3>
+                <p class="mt-2 text-lg text-slate-600">@card.Body</p>
+            </div>
+            <div class="flex gap-1.5 mt-5">@for (var i = 0; i < Skill.Lessons; i++) { <span class="h-1.5 flex-1 rounded-full @(i <= _step ? "bg-emerald-500" : "bg-slate-200")"></span> }</div>
+            <p class="text-xs text-slate-400 mt-3">Finish the lessons to unlock the wager quiz. Each new lesson earns a little cash and XP.</p>
+        </ChildContent>
+        <Footer>
+            <button @onclick="OnClose" class="rounded-full px-5 py-2.5 font-bold text-slate-500 hover:bg-slate-200">Close</button>
+            <div class="flex gap-2">
+                @if (_step > 0) { <button @onclick="() => _step--" class="rounded-full px-5 py-2.5 font-bold bg-white hover:bg-slate-100">Back</button> }
+                @if (_step < Skill.Lessons - 1) { <button @onclick="Next" class="rounded-full px-6 py-2.5 font-bold bg-slate-800 text-white hover:bg-slate-700">Next</button> }
+                else { <button @onclick="StartQuiz" class="rounded-full px-6 py-2.5 font-bold bg-emerald-500 text-white hover:bg-emerald-600">Start Quiz</button> }
+            </div>
+        </Footer>
+    </ModalShell>
+}
+else { <QuizModal Skill="Skill" OnClose="OnClose" /> }
+@code {
+    [Parameter, EditorRequired] public Skill Skill { get; set; } = default!;
+    [Parameter] public int StartAt { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    int _phase, _step;
+    protected override void OnInitialized() { _phase = StartAt >= Skill.Lessons ? 1 : 0; _step = Math.Min(StartAt, Skill.Lessons - 1); }
+    void Mark() { if (!Game.CompletedFor(Skill.Id).Contains(_step)) Game.CompleteLesson(Skill, _step, 25, 20); }
+    void Next() { Mark(); _step++; }
+    void StartQuiz() { Mark(); _phase = 1; }
+}
