@@ -1,0 +1,55 @@
+@page "/profile"
+@inject GameStateService Game
+@inject SupabaseFinanceService Db
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+<div class="flex flex-col gap-5">
+    <section class="bg-white rounded-3xl shadow-sm p-8">
+        <div class="flex items-center gap-4">
+            <span class="w-16 h-16 rounded-full grid place-items-center text-2xl font-extrabold @GameStateService.AvatarClass(_avatar)">@(_name.Length > 0 ? char.ToUpper(_name[0]) : '?')</span>
+            <div><h2 class="text-2xl font-extrabold">@Game.Username</h2><p class="text-sm text-slate-500">@(Db.Email ?? "Demo mode") - Level @Game.Level</p></div>
+        </div>
+        <label class="block text-xs font-bold text-slate-400 mt-6 mb-1">USERNAME</label>
+        <input @bind="_name" @bind:event="oninput" maxlength="16" class="w-full rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+        <label class="block text-xs font-bold text-slate-400 mt-5 mb-2">AVATAR COLOR</label>
+        <div class="flex gap-3">
+            @foreach (var c in GameStateService.AvatarColors)
+            {
+                var col = c;
+                <button @onclick="() => _avatar = col" aria-label="@col" class="w-10 h-10 rounded-full @GameStateService.AvatarClass(col) @(_avatar == col ? "ring-4 ring-slate-800" : "")"></button>
+            }
+        </div>
+        @if (_msg is not null) { <p class="mt-4 text-sm font-bold @(_ok ? "text-emerald-600" : "text-rose-500")">@_msg</p> }
+        <button @onclick="Save" disabled="@_busy" class="mt-5 rounded-full bg-slate-800 text-white font-bold px-7 py-2.5 hover:bg-slate-700 disabled:opacity-50">@(_busy ? "Saving..." : "Save changes")</button>
+    </section>
+    <section class="bg-white rounded-3xl shadow-sm p-6 flex items-center justify-between">
+        <div><h3 class="font-extrabold">Sound effects</h3><p class="text-xs text-slate-500">Quiz answers and celebrations.</p></div>
+        <button @onclick="ToggleSound" class="rounded-full font-bold px-5 py-2.5 @(_sound ? "bg-emerald-500 text-white" : "bg-slate-100")">@(_sound ? "On" : "Off")</button>
+    </section>
+    @if (Db.Active)
+    {
+        <section class="bg-white rounded-3xl shadow-sm p-6 flex items-center justify-between">
+            <div><h3 class="font-extrabold text-rose-600">Delete my account</h3><p class="text-xs text-slate-500">Permanently removes your account and all progress. This can't be undone.</p></div>
+            @if (!_confirm) { <button @onclick="() => _confirm = true" class="rounded-full bg-slate-100 hover:bg-slate-200 font-bold px-5 py-2.5">Delete</button> }
+            else { <div class="flex gap-2"><button @onclick="Delete" class="rounded-full bg-rose-500 text-white font-bold px-5 py-2.5">Yes, delete forever</button><button @onclick="() => _confirm = false" class="rounded-full bg-slate-100 font-bold px-5 py-2.5">Cancel</button></div> }
+        </section>
+    }
+</div>
+@code {
+    string _name = "", _avatar = "violet"; string? _msg; bool _ok, _busy, _sound = true, _confirm;
+    protected override async Task OnInitializedAsync()
+    {
+        _name = Game.Username; _avatar = Game.Avatar;
+        try { _sound = await JS.InvokeAsync<string?>("localStorage.getItem", "wq_sound") != "off"; } catch { }
+    }
+    async Task Save()
+    {
+        _busy = true; _msg = await Game.UpdateProfile(_name.Trim(), _avatar); _ok = _msg is null; if (_ok) _msg = "Saved!"; _busy = false;
+    }
+    async Task ToggleSound() { _sound = !_sound; await JS.InvokeVoidAsync("localStorage.setItem", "wq_sound", _sound ? "on" : "off"); }
+    async Task Delete()
+    {
+        try { await Game.DeleteAccount(); Nav.NavigateTo("/", forceLoad: true); }
+        catch { _msg = "Couldn't delete the account. Did you run the delete_my_account SQL?"; _ok = false; _confirm = false; }
+    }
+}

@@ -1,0 +1,41 @@
+@page "/badges"
+@implements IDisposable
+@inject GameStateService Game
+<div class="flex flex-col gap-5">
+    <section class="bg-white rounded-3xl shadow-sm p-8">
+        <h2 class="text-2xl font-extrabold">The Vault </h2>
+        <div class="grid grid-cols-3 gap-4 mt-4">
+            <div class="rounded-2xl bg-emerald-50 p-4"><p class="text-xs font-bold text-emerald-600">CASH</p><p class="text-2xl font-extrabold tabular-nums">@Game.VirtualBalance.ToString("C0")</p></div>
+            <div class="rounded-2xl bg-lav/30 p-4"><p class="text-xs font-bold text-violet-600">INVESTED</p><p class="text-2xl font-extrabold tabular-nums">@Game.Invested.ToString("C0")</p></div>
+            <div class="rounded-2xl bg-gold/30 p-4"><p class="text-xs font-bold text-amber-600">NET WORTH</p><p class="text-2xl font-extrabold tabular-nums">@Game.NetWorth.ToString("C0")</p></div>
+        </div>
+        <div class="h-3 rounded-full bg-slate-100 overflow-hidden mt-5"><div class="h-full bg-emerald-500 transition-all duration-700" style="width:@(Math.Min(100, (double)Game.NetWorth / 10000).ToString("0.##"))%"></div></div>
+        <p class="text-xs text-slate-500 mt-1">@((Game.NetWorth / 1_000_000 * 100).ToString("0.00"))% of the way to $1,000,000</p>
+    </section>
+    <section class="bg-white rounded-3xl shadow-sm p-8">
+        <h3 class="text-xl font-extrabold mb-4">Badges (@Unlocked / @GameStateService.Badges.Length)</h3>
+        <div class="grid grid-cols-3 gap-4">
+            @foreach (var b in GameStateService.Badges)
+            {
+                var on = b.Unlocked(Game);
+                <div class="rounded-2xl p-5 text-center transition @(on ? "bg-gold/20" : "bg-slate-50 opacity-50")">
+                    <Icon Name="@(on ? b.Emoji : "lock")" Class="@(on ? "w-10 h-10 mx-auto text-amber-500" : "w-10 h-10 mx-auto text-slate-400")" />
+                    <p class="font-extrabold mt-2">@b.Name</p><p class="text-xs text-slate-500">@b.Desc</p>
+                </div>
+            }
+        </div>
+    </section>
+    <section class="bg-white rounded-3xl shadow-sm p-6 flex items-center justify-between">
+        <div><h3 class="font-extrabold">Reset my progress</h3><p class="text-xs text-slate-500">Clears balance, lessons, quizzes and activity. Handy before a demo.</p></div>
+        @if (!_confirmReset) { <button @onclick="() => _confirmReset = true" class="rounded-full bg-slate-100 hover:bg-slate-200 font-bold px-5 py-2.5">Reset</button> }
+        else { <div class="flex gap-2"><button @onclick="DoReset" class="rounded-full bg-rose-500 text-white font-bold px-5 py-2.5">Yes, reset everything</button><button @onclick="() => _confirmReset = false" class="rounded-full bg-slate-100 font-bold px-5 py-2.5">Cancel</button></div> }
+    </section>
+</div>
+@code {
+    bool _confirmReset;
+    async Task DoReset() { _confirmReset = false; await Game.ResetProgress(); }
+    int Unlocked => GameStateService.Badges.Count(b => b.Unlocked(Game));
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}
