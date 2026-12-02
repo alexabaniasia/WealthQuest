@@ -1,0 +1,72 @@
+@page "/bank"
+@implements IDisposable
+@inject GameStateService Game
+<div class="flex flex-col gap-5">
+    <section class="bg-white rounded-3xl shadow-sm p-6 flex items-center justify-between">
+        <div><h2 class="text-2xl font-extrabold">Bank & Loans</h2><p class="text-sm text-slate-500">Game clock: 1 minute = 1 month. Savings earn interest, and loan payments come out of your cash automatically each month.</p></div>
+        <div class="text-right"><p class="text-xs font-bold text-slate-400">CASH</p><p class="text-2xl font-extrabold tabular-nums">@Game.VirtualBalance.ToString("C")</p></div>
+    </section>
+    @if (_msg is not null) { <p class="pop rounded-2xl bg-white shadow-sm px-5 py-3 font-bold text-rose-500">@_msg</p> }
+    <div class="grid grid-cols-2 gap-5">
+        <section class="bg-white rounded-3xl shadow-sm p-6">
+            <h3 class="font-extrabold">Credit score</h3>
+            <p class="text-5xl font-extrabold tabular-nums mt-2">@Game.CreditScore</p>
+            <p class="text-sm font-bold @(Game.CreditScore >= 700 ? "text-emerald-600" : Game.CreditScore >= 600 ? "text-amber-600" : "text-rose-500")">@Band</p>
+            <div class="h-3 rounded-full bg-slate-100 overflow-hidden mt-3"><div class="h-full bg-emerald-500 transition-all duration-700" style="width:@(((Game.CreditScore - 300) * 100 / 550).ToString())%"></div></div>
+            <p class="text-xs text-slate-500 mt-3">Your loan rate right now: <b>@GameStateService.AprFor(Game.CreditScore).ToString("P0") APR</b>. Pay on time to raise your score, and miss payments and it falls.</p>
+        </section>
+        <section class="bg-white rounded-3xl shadow-sm p-6">
+            <h3 class="font-extrabold">Savings account <span class="text-xs font-bold text-emerald-600">@GameStateService.SavingsApy.ToString("P1") APY</span></h3>
+            <p class="text-4xl font-extrabold tabular-nums mt-2">@Game.SavingsNow.ToString("C2")</p>
+            <div class="grid grid-cols-3 gap-2 mt-4 text-sm font-bold">
+                @foreach (var a in new[] { 100, 500, 1000 }) { var amt = a; <button @onclick="() => Do(Game.Deposit(amt))" class="rounded-full bg-emerald-500 text-white py-2 hover:bg-emerald-600">Deposit @amt.ToString("C0")</button> }
+                @foreach (var a in new[] { 100, 500 }) { var amt = a; <button @onclick="() => Do(Game.Withdraw(amt))" class="rounded-full bg-slate-800 text-white py-2 hover:bg-slate-700">Withdraw @amt.ToString("C0")</button> }
+                <button @onclick="() => Do(Game.Withdraw(Math.Round(Game.SavingsNow, 2)))" class="rounded-full bg-slate-100 py-2 hover:bg-slate-200">Withdraw all</button>
+            </div>
+        </section>
+    </div>
+    <section class="bg-white rounded-3xl shadow-sm p-6">
+        <h3 class="font-extrabold">Loan center</h3>
+        @if (Game.LoanBalance > 0)
+        {
+            <div class="grid grid-cols-4 gap-4 mt-3">
+                <div class="rounded-2xl bg-rose-50 p-4"><p class="text-xs font-bold text-rose-500">YOU OWE</p><p class="text-xl font-extrabold tabular-nums">@Game.LoanBalance.ToString("C2")</p></div>
+                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs font-bold text-slate-400">RATE</p><p class="text-xl font-extrabold">@Game.LoanApr.ToString("P0") APR</p></div>
+                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs font-bold text-slate-400">MONTHLY PAYMENT</p><p class="text-xl font-extrabold tabular-nums">@Game.LoanPayment.ToString("C2")</p></div>
+                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs font-bold text-slate-400">NEXT PAYMENT IN</p><p class="text-xl font-extrabold tabular-nums">@((int)Game.SecondsToNextMonth)s</p></div>
+            </div>
+            <div class="flex gap-2 mt-4 text-sm font-bold">
+                <button @onclick="() => Do(Game.PayLoan(100))" class="rounded-full bg-slate-800 text-white px-5 py-2.5 hover:bg-slate-700">Pay $100</button>
+                <button @onclick="() => Do(Game.PayLoan(500))" class="rounded-full bg-slate-800 text-white px-5 py-2.5 hover:bg-slate-700">Pay $500</button>
+                <button @onclick="() => Do(Game.PayLoan(Game.LoanBalance))" class="rounded-full bg-emerald-500 text-white px-5 py-2.5 hover:bg-emerald-600">Pay off in full</button>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">If you can't cover a monthly payment, a $25 late fee is added and your credit score drops.</p>
+        }
+        else
+        {
+            <p class="text-sm text-slate-500 mt-1">You can borrow up to <b>@Game.MaxLoan.ToString("C0")</b> at <b>@GameStateService.AprFor(Game.CreditScore).ToString("P0") APR</b>. Borrowing adds cash now, but you pay it back with interest.</p>
+            <div class="grid grid-cols-2 gap-3 mt-4">
+                @foreach (var amount in Amounts)
+                {
+                    @foreach (var term in Terms)
+                    {
+                        var a = amount; var t = term; var pay = GameStateService.PaymentFor(a, GameStateService.AprFor(Game.CreditScore), t);
+                        <button disabled="@(a > Game.MaxLoan)" @onclick="() => Do(Game.TakeLoan(a, t))" class="text-left rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 px-5 py-3.5 font-semibold">
+                            Borrow @a.ToString("C0") over @t months <span class="block text-xs text-slate-500">@pay.ToString("C2")/month • total @((pay * t).ToString("C0"))</span>
+                        </button>
+                    }
+                }
+            </div>
+        }
+    </section>
+</div>
+@code {
+    static readonly decimal[] Amounts = { 1000, 5000, 10000 };
+    static readonly int[] Terms = { 6, 12 };
+    string? _msg; Timer? _timer;
+    string Band => Game.CreditScore >= 750 ? "Excellent" : Game.CreditScore >= 700 ? "Good" : Game.CreditScore >= 650 ? "Fair" : Game.CreditScore >= 600 ? "Poor" : "Very poor";
+    void Do(string? err) => _msg = err;
+    protected override void OnInitialized() =>
+        _timer = new Timer(_ => InvokeAsync(() => { Game.SettleBank(); StateHasChanged(); }), null, 1000, 1000);
+    public void Dispose() => _timer?.Dispose();
+}
