@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WealthQuest – Get Rich!</title>
+  <base href="/" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{fontFamily:{sans:['"Plus Jakarta Sans"','sans-serif']},colors:{coral:'#E08A7B',lav:'#D8B4FE',gold:'#FACC15'}}}}</script>
+  <style>
+    body{background:#F5F7FA;color:#1E293B;font-family:'Plus Jakarta Sans',sans-serif}
+    .toast{animation:floatUp 2s ease-out forwards}
+    @keyframes floatUp{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+    .pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+    #blazor-error-ui{display:none;position:fixed;bottom:0;left:0;right:0;z-index:100;background:#1E293B;color:#fff;padding:.9rem 1.25rem;font-weight:700}
+    #blazor-error-ui a{color:#4ade80;margin-left:.75rem}#blazor-error-ui .dismiss{cursor:pointer;position:absolute;right:1rem;top:.8rem}
+    .confetti{position:fixed;top:-14px;width:9px;height:14px;z-index:90;pointer-events:none;animation:fall 2.2s ease-in forwards}
+    @keyframes fall{to{transform:translateY(106vh) rotate(720deg)}}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="blazor-error-ui">Something went wrong. <a href="" class="reload">Reload</a><a class="dismiss">✕</a></div>
+  <script>
+    window.wqSound=(t)=>{try{if(localStorage.getItem("wq_sound")==="off")return;const c=new(window.AudioContext||window.webkitAudioContext)();const q={ok:[660,880],bad:[220],win:[523,659,784,1047]}[t]||[660];q.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.07;o.connect(g);g.connect(c.destination);o.start(c.currentTime+i*.12);o.stop(c.currentTime+i*.12+.16);});}catch(e){}};
+    window.wqCelebrate=()=>{wqSound("win");const k=["#22C55E","#FACC15","#D8B4FE","#E08A7B","#1E293B"];for(let i=0;i<80;i++){const d=document.createElement("div");d.className="confetti";d.style.cssText="left:"+Math.random()*100+"vw;background:"+k[i%5]+";animation-delay:"+Math.random()*.4+"s";document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}};
+    window.wqTrap=(r)=>{r.addEventListener("keydown",e=>{if(e.key!=="Tab")return;const f=[...r.querySelectorAll("button:not([disabled]),input,[href]")].filter(x=>x.offsetParent!==null);if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&(document.activeElement===a||document.activeElement===r)){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}});};
+  </script>
+  <script src="_framework/blazor.webassembly.js"></script>
+</body>
+</html>
