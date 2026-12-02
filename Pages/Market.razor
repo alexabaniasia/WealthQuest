@@ -1,0 +1,52 @@
+@page "/market"
+@implements IDisposable
+@inject GameStateService Game
+<div class="flex flex-col gap-5">
+    <section class="rounded-3xl p-6 shadow-sm flex items-center justify-between transition-colors @(Game.Bull ? "bg-emerald-100" : "bg-rose-100")">
+        <div>
+            <p class="text-xs font-bold uppercase text-slate-500">Live Market Simulator</p>
+            <h2 class="text-2xl font-extrabold"><span class="inline-flex items-center gap-2"><Icon Name="@(Game.Bull ? "up" : "down")" Class="w-6 h-6" />@(Game.Bull ? "Bull Market" : "Bear Market")</span></h2>
+            <p class="text-sm text-slate-600">Prices move every 1.5 seconds. Buy low, sell high, and don't panic!</p>
+        </div>
+        <div class="text-right">
+            <p class="text-xs font-bold text-slate-500">Cash</p>
+            <p class="text-2xl font-extrabold tabular-nums">@Game.VirtualBalance.ToString("C")</p>
+            <p class="text-xs text-slate-500 tabular-nums">Invested @Game.Invested.ToString("C")</p>
+        </div>
+    </section>
+    @if (_msg is not null) { <p class="pop rounded-2xl bg-white shadow-sm px-5 py-3 font-bold text-rose-500">@_msg</p> }
+    <div class="grid grid-cols-2 gap-5">
+        @foreach (var s in Game.Market)
+        {
+            var sym = s.Symbol; var own = Game.Holdings.GetValueOrDefault(sym); var chg = (s.Price - s.Prev) / s.Prev * 100;
+            var pl = own > 0 ? (s.Price - Game.AvgCost(sym)) * own : 0;
+            <div class="bg-white rounded-3xl shadow-sm p-5 flex flex-col gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-12 h-12 rounded-2xl bg-lav/30 grid place-items-center "><Icon Name="@s.Emoji" Class="w-6 h-6" /></span>
+                    <div class="flex-1"><p class="font-extrabold">@s.Name</p><p class="text-xs font-bold text-slate-400">@sym</p></div>
+                    <div class="text-right">
+                        <p class="text-xl font-extrabold tabular-nums">@s.Price.ToString("C2")</p>
+                        <p class="text-xs font-bold tabular-nums @(chg >= 0 ? "text-emerald-500" : "text-rose-500")">@(chg >= 0 ? "▲" : "▼") @Math.Abs(chg).ToString("0.00")%</p>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-500">You own <b>@own</b> shares @if (own > 0) { <span class="font-bold tabular-nums @(pl >= 0 ? "text-emerald-500" : "text-rose-500")">(@(pl >= 0 ? "+" : "-")@Math.Abs(pl).ToString("C2") P/L)</span> }</p>
+                <div class="grid grid-cols-4 gap-2 text-sm font-bold">
+                    <button @onclick="() => Do(Game.Buy(sym, 1))" class="rounded-full bg-emerald-500 text-white py-2 hover:bg-emerald-600">Buy 1</button>
+                    <button @onclick="() => Do(Game.Buy(sym, 5))" class="rounded-full bg-emerald-500 text-white py-2 hover:bg-emerald-600">Buy 5</button>
+                    <button @onclick="() => Do(Game.Sell(sym, 1))" class="rounded-full bg-slate-800 text-white py-2 hover:bg-slate-700">Sell 1</button>
+                    <button @onclick="() => Do(Game.Sell(sym, own))" class="rounded-full bg-slate-800 text-white py-2 hover:bg-slate-700">Sell all</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+@code {
+    string? _msg; Timer? _timer;
+    void Do(string? err) => _msg = err;
+    protected override void OnInitialized()
+    {
+        Game.Tick();
+        _timer = new Timer(_ => InvokeAsync(() => { Game.Tick(); StateHasChanged(); }), null, 1500, 1500);
+    }
+    public void Dispose() => _timer?.Dispose();
+}
