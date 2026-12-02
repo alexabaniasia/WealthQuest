@@ -1,0 +1,89 @@
+@inject SupabaseFinanceService Db
+@inject GameStateService Game
+
+<div class="min-h-screen grid place-items-center p-6">
+    <div class="bg-white rounded-3xl shadow-sm p-8 w-full max-w-md">
+        <div class="text-center mb-6">
+            <div class="text-6xl">🐷</div>
+            <h1 class="text-2xl font-extrabold mt-2">Wealth<span class="text-emerald-500">Quest</span></h1>
+            <p class="text-slate-500 text-sm">@(_signUp ? "Create your account and start earning" : "Welcome back, future millionaire")</p>
+        </div>
+        <div class="flex flex-col gap-3">
+            @if (_forgot)
+            {
+                <p class="text-sm text-slate-500">Enter your email and we'll send you a link to reset your password.</p>
+                <input @bind="_email" @bind:event="oninput" type="email" placeholder="Email" class="rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+                @if (_error is not null) { <p class="text-sm font-semibold text-rose-500">@_error</p> }
+                <button @onclick="SendReset" disabled="@_busy" class="rounded-full bg-slate-800 text-white font-bold py-3 hover:bg-slate-700 disabled:opacity-50">@(_busy ? "Sending…" : "Send reset link")</button>
+                <button @onclick="() => { _forgot = false; _error = null; }" class="text-sm font-bold text-emerald-600 hover:underline">Back to log in</button>
+            }
+            else
+            {
+            @if (_notice is not null) { <p class="rounded-2xl bg-emerald-50 text-emerald-700 text-sm font-bold px-4 py-3">@_notice</p> }
+            @if (_signUp)
+            {
+                <input @bind="_username" @bind:event="oninput" @onkeydown="Key" maxlength="16" placeholder="Username (3-16 letters, numbers, _)" class="rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+            }
+            <input @bind="_email" @bind:event="oninput" @onkeydown="Key" type="email" placeholder="Email" class="rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+            <input @bind="_password" @bind:event="oninput" @onkeydown="Key" type="@(_show ? "text" : "password")" placeholder="Password (6+ characters)" class="rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+            @if (_signUp)
+            {
+                <input @bind="_confirm" @bind:event="oninput" @onkeydown="Key" type="@(_show ? "text" : "password")" placeholder="Confirm password" class="rounded-2xl bg-slate-100 px-5 py-3 font-semibold outline-none focus:ring-2 focus:ring-emerald-400" />
+            }
+            <div class="flex items-center justify-between"><label class="flex items-center gap-2 text-xs font-bold text-slate-500 cursor-pointer"><input type="checkbox" @bind="_show" /> Show password</label>@if (!_signUp) { <button @onclick="() => { _forgot = true; _error = null; _notice = null; }" class="text-xs font-bold text-slate-500 hover:underline">Forgot password?</button> }</div>
+            @if (_error is not null) { <p class="text-sm font-semibold text-rose-500">@_error</p> }
+            <button @onclick="Submit" disabled="@_busy" class="rounded-full bg-slate-800 text-white font-bold py-3 hover:bg-slate-700 disabled:opacity-50">
+                @(_busy ? "Please wait…" : _signUp ? "Sign Up" : "Log In")
+            </button>
+            <button @onclick="Toggle" class="text-sm font-bold text-emerald-600 hover:underline">
+                @(_signUp ? "Already have an account? Log in" : "New here? Create an account")
+            </button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnSuccess { get; set; }
+    string _email = "", _password = "", _confirm = "", _username = "";
+    string? _error, _notice; bool _signUp, _busy, _show, _forgot;
+
+    async Task SendReset()
+    {
+        _error = null;
+        if (!_email.Contains('@')) { _error = "Enter the email you signed up with."; return; }
+        _busy = true;
+        try { await Db.SendReset(_email.Trim()); _forgot = false; _notice = "If that email has an account, a reset link is on its way. Check your inbox."; }
+        catch (Exception e) { _error = SupabaseFinanceService.Friendly(e); }
+        _busy = false;
+    }
+
+    void Toggle() { _signUp = !_signUp; _error = null; _notice = null; }
+    async Task Key(KeyboardEventArgs e) { if (e.Key == "Enter") await Submit(); }
+
+    async Task Submit()
+    {
+        if (_busy) return;
+        _error = null; _notice = null;
+        var email = _email.Trim();
+        if (_signUp && !System.Text.RegularExpressions.Regex.IsMatch(_username.Trim(), "^[A-Za-z0-9_]{3,16}$")) { _error = "Username must be 3 to 16 letters, numbers or underscores."; return; }
+        if (!email.Contains('@') || !email.Contains('.')) { _error = "Please enter a valid email address."; return; }
+        if (_password.Length < 6) { _error = "Password must be at least 6 characters."; return; }
+        if (_signUp && _password != _confirm) { _error = "Passwords don't match."; return; }
+
+        _busy = true;
+        try
+        {
+            if (_signUp)
+            {
+                if (await Db.SignUp(email, _password, _username.Trim()))
+                { _signUp = false; _password = _confirm = ""; _notice = "Account created! Please log in."; }
+                else _error = "Couldn't create the account. Please try again.";
+            }
+            else if (await Db.SignIn(email, _password)) { await Game.InitAsync(); await OnSuccess.InvokeAsync(); }
+            else _error = "Wrong email or password.";
+        }
+        catch (Exception e) { _error = SupabaseFinanceService.Friendly(e); }
+        _busy = false;
+    }
+}
