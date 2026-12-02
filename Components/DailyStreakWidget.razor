@@ -1,0 +1,21 @@
+@implements IDisposable
+@inject GameStateService Game
+<section class="bg-white rounded-3xl shadow-sm p-5">
+    <h3 class="font-extrabold mb-3">Daily Streak </h3>
+    <div class="grid grid-cols-7 gap-1.5">
+        @for (var i = 0; i < 7; i++)
+        {
+            var pos = Game.StreakDays % 7; var full = pos == 0 && Game.StreakDays > 0 && Game.ClaimedToday; var done = i < pos || full;
+            var todayIdx = Game.ClaimedToday ? (pos == 0 ? 6 : pos - 1) : pos; var today = i == pos && !Game.ClaimedToday;
+            <div class="flex flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-bold @(done ? "bg-emerald-500 text-white" : today ? "bg-gold/30 ring-2 ring-gold" : "bg-slate-100 text-slate-400")">
+                <span>@Game.LocalToday.AddDays(i - todayIdx).ToString("ddd")</span><span><Icon Name="@(i == 6 ? "award" : done ? "check" : "coins")" Class="w-4 h-4" /></span><span class="tabular-nums">+$@GameStateService.DailyRewards[i]</span>
+            </div>
+        }
+    </div>
+</section>
+@code {
+    static readonly string[] Days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}

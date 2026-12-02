@@ -1,0 +1,23 @@
+@implements IDisposable
+@inject GameStateService Game
+<section class="bg-white rounded-3xl shadow-sm p-5">
+    <h3 class="font-extrabold mb-3">Activity</h3>
+    @if (!Game.Activity.Any()) { <p class="text-sm text-slate-400">No activity yet. Finish a lesson to start earning!</p> }
+    <ul class="flex flex-col gap-2 max-h-72 overflow-y-auto">
+        @foreach (var a in Game.Activity.Take(12))
+        {
+            <li class="flex items-center justify-between text-sm gap-2">
+                <span class="truncate"><Icon Name="@(a.Category == "badge" ? "award" : a.Amount >= 0 ? "up" : "down")" Class="w-4 h-4 inline -mt-0.5" /> @a.Title</span>
+                @if (a.Category != "badge")
+                {
+                    <span class="font-extrabold tabular-nums @(a.Amount >= 0 ? "text-emerald-500" : "text-rose-500")">@(a.Amount >= 0 ? "+" : "-")@Math.Abs(a.Amount).ToString("C0")</span>
+                }
+            </li>
+        }
+    </ul>
+</section>
+@code {
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}

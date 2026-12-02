@@ -1,0 +1,88 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject GameStateService Game
+@inject SupabaseFinanceService Db
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (!_ready)
+{
+    <div class="min-h-screen grid grid-cols-[240px_1fr_320px] gap-5 p-5 max-w-[1600px] mx-auto animate-pulse">
+        <div class="bg-white rounded-3xl h-[calc(100vh-2.5rem)]"></div>
+        <div class="flex flex-col gap-5"><div class="bg-white rounded-3xl h-20"></div><div class="bg-white rounded-3xl h-56"></div>
+            <div class="grid grid-cols-3 gap-5">@for (var i = 0; i < 6; i++) { <div class="bg-white rounded-3xl h-44"></div> }</div></div>
+        <div class="flex flex-col gap-5"><div class="bg-white rounded-3xl h-32"></div><div class="bg-white rounded-3xl h-72"></div></div>
+    </div>
+}
+else if (_recovery)
+{
+    <ResetPassword />
+}
+else if (Db.Configured && !Db.SignedIn)
+{
+    <Login OnSuccess="Refresh" />
+}
+else if (Game.LoadError is not null)
+{
+    <div class="min-h-screen grid place-items-center p-6">
+        <div class="bg-white rounded-3xl shadow-sm p-8 max-w-md text-center">
+            <h2 class="text-xl font-extrabold">Couldn't load your game</h2>
+            <p class="text-slate-500 mt-2">@Game.LoadError</p>
+            <div class="mt-5 flex justify-center gap-3">
+                <button @onclick="Retry" class="rounded-full bg-slate-800 text-white font-bold px-6 py-2.5 hover:bg-slate-700">Try again</button>
+                <button @onclick="SignOut" class="rounded-full bg-slate-100 font-bold px-6 py-2.5 hover:bg-slate-200">Sign out</button>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="min-h-screen grid grid-cols-[240px_1fr_320px] grid-rows-[auto_1fr] gap-5 p-5 max-w-[1600px] mx-auto">
+        <div class="row-span-2"><SidebarNav /></div>
+        <div class="col-span-2"><TopStatsHeader /></div>
+        <main>@Body</main>
+        <RightUtilityPanel />
+    </div>
+}
+@if (Game.SaveError is not null)
+{
+    <div class="pop fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-full bg-rose-500 text-white font-bold pl-6 pr-2 py-2 shadow-lg flex items-center gap-3">
+        @Game.SaveError @if (Game.SessionExpired) { <button @onclick="SignOut" class="rounded-full bg-white text-rose-600 px-4 py-1.5 text-sm">Log in again</button> } <button @onclick="Game.DismissSaveError" class="rounded-full bg-white/20 hover:bg-white/30 px-4 py-1.5 text-sm">Dismiss</button>
+    </div>
+}
+
+@if (Game.Celebrate is not null)
+{
+    <div class="pop fixed top-6 left-1/2 -translate-x-1/2 z-[70] rounded-3xl bg-slate-800 text-white font-extrabold px-8 py-4 shadow-xl flex items-center gap-3"><Icon Name="trophy" Class="w-6 h-6 text-gold" />@Game.Celebrate</div>
+}
+
+@code {
+    bool _cel;
+    bool _ready, _recovery; Timer? _timer;
+    async Task StartAsync()
+    {
+        var frag = new Uri(Nav.Uri).Fragment.TrimStart('#');
+        if (frag.Contains("type=recovery"))   // opened from a password-reset email
+        {
+            var p = frag.Split('&').Select(x => x.Split('=', 2)).Where(a => a.Length == 2).ToDictionary(a => a[0], a => Uri.UnescapeDataString(a[1]));
+            try { _recovery = p.ContainsKey("access_token") && await Db.BeginRecovery(p["access_token"], p.GetValueOrDefault("refresh_token", "")); } catch { }
+            if (_recovery) return;
+        }
+        await Db.RestoreSession(); await Game.InitAsync();
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        await StartAsync(); _ready = true;
+        Game.OnChange += R;
+        _timer = new Timer(_ => _ = Game.RefreshBoard(), null, 30000, 30000);   // keep the Rich List fresh
+    }
+    void R()
+    {
+        InvokeAsync(StateHasChanged);
+        if (Game.Celebrate is not null && !_cel) { _cel = true; _ = JS.InvokeVoidAsync("wqCelebrate"); _ = Task.Delay(3000).ContinueWith(_ => { _cel = false; Game.ClearCelebrate(); }); }
+    }
+    void Refresh() => StateHasChanged();
+    async Task Retry() { await Game.InitAsync(); }
+    async Task SignOut() { await Db.SignOut(); Nav.NavigateTo("/", forceLoad: true); }
+    public void Dispose() { Game.OnChange -= R; _timer?.Dispose(); }
+}

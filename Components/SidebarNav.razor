@@ -1,0 +1,32 @@
+@implements IDisposable
+@inject GameStateService Game
+<aside class="sticky top-5 bg-white rounded-3xl shadow-sm p-5 flex flex-col gap-6 h-[calc(100vh-2.5rem)]">
+    <div class="flex items-center gap-2 px-2">
+        <span class="w-10 h-10 rounded-2xl bg-gold grid place-items-center"><Icon Name="crown" Class="w-5 h-5" /></span>
+        <span class="text-xl font-extrabold">Wealth<span class="text-emerald-500">Quest</span></span>
+    </div>
+    <nav class="flex flex-col gap-1.5">
+        @foreach (var (href, icon, label, match) in Items)
+        {
+            <NavLink href="@href" Match="@match" class="flex items-center gap-3 px-4 py-3 rounded-full font-semibold text-slate-500 hover:bg-slate-100 transition" ActiveClass="!bg-slate-800 !text-white">
+                <Icon Name="@icon" Class="w-5 h-5" />@label
+            </NavLink>
+        }
+    </nav>
+    <div class="mt-auto rounded-3xl bg-emerald-50 p-4">
+        <p class="text-xs font-bold uppercase tracking-wide text-emerald-600">Get Rich Goal</p>
+        <p class="text-2xl font-extrabold tabular-nums mt-1">@Game.NetWorth.ToString("C0")</p>
+        <p class="text-xs text-slate-500 mb-2">of $1,000,000</p>
+        <div class="h-3 rounded-full bg-white overflow-hidden"><div class="h-full bg-emerald-500 rounded-full transition-all duration-700" style="width:@(Math.Max(1.5, Game.GoalPercent).ToString("0.##"))%"></div></div>
+        <p class="text-xs font-bold text-emerald-600 mt-2">@Game.GoalPercent.ToString("0.00")% there</p>
+    </div>
+</aside>
+@code {
+    static readonly (string, string, string, NavLinkMatch)[] Items = {
+        ("/", "home", "Dashboard", NavLinkMatch.All), ("/learn", "map", "Learning Map (6 Skills)", NavLinkMatch.Prefix),
+        ("/market", "up", "Market Simulator", NavLinkMatch.Prefix), ("/leaderboard", "trophy", "Leaderboard", NavLinkMatch.Prefix),
+        ("/badges", "award", "Badges & Vault", NavLinkMatch.Prefix), ("/bank", "landmark", "Bank & Loans", NavLinkMatch.Prefix), ("/profile", "user", "Profile", NavLinkMatch.Prefix) };
+    void R() => InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => Game.OnChange += R;
+    public void Dispose() => Game.OnChange -= R;
+}

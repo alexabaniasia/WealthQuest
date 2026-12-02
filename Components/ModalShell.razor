@@ -1,0 +1,15 @@
+@inject IJSRuntime JS
+<div @ref="_root" role="dialog" aria-modal="true" tabindex="-1" @onkeydown="Key" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm grid place-items-center p-6 outline-none">
+    <div class="pop bg-white rounded-3xl shadow-xl w-[640px] max-w-full h-[600px] max-h-full flex flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto p-8">@ChildContent</div>
+        <div class="px-8 py-5 bg-slate-50 flex items-center justify-between">@Footer</div>
+    </div>
+</div>
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    ElementReference _root;
+    protected override async Task OnAfterRenderAsync(bool first) { if (first) { await _root.FocusAsync(); await JS.InvokeVoidAsync("wqTrap", _root); } }
+    async Task Key(KeyboardEventArgs e) { if (e.Key == "Escape") await OnClose.InvokeAsync(); }
+}
