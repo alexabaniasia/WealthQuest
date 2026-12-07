@@ -244,6 +244,12 @@ public class GameStateService
         if (a <= 0) return null; if (a > VirtualBalance) return "Not enough cash for that deposit.";
         Savings = SavingsNow + a; SavingsAt = DateTime.UtcNow; Apply(-a, 10, "Deposit to savings", "bank"); return null;
     }
+    public string? WithdrawAll()
+    {
+        var s = SavingsNow; if (s <= 0) return null;
+        var a = Math.Round(s, 2);   // pay out the whole balance; never reject because of fractions of a cent
+        Savings = 0; SavingsAt = DateTime.UtcNow; Apply(a, 0, "Withdraw from savings", "bank"); return null;
+    }
     public string? Withdraw(decimal a)
     {
         var s = SavingsNow; if (a <= 0) return null; if (a > s) return "That's more than your savings balance.";

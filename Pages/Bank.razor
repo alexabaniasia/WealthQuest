@@ -21,7 +21,7 @@
             <div class="grid grid-cols-3 gap-2 mt-4 text-sm font-bold">
                 @foreach (var a in new[] { 100, 500, 1000 }) { var amt = a; <button @onclick="() => Do(Game.Deposit(amt))" class="rounded-full bg-emerald-500 text-white py-2 hover:bg-emerald-600">Deposit @amt.ToString("C0")</button> }
                 @foreach (var a in new[] { 100, 500 }) { var amt = a; <button @onclick="() => Do(Game.Withdraw(amt))" class="rounded-full bg-slate-800 text-white py-2 hover:bg-slate-700">Withdraw @amt.ToString("C0")</button> }
-                <button @onclick="() => Do(Game.Withdraw(Math.Round(Game.SavingsNow, 2)))" class="rounded-full bg-slate-100 py-2 hover:bg-slate-200">Withdraw all</button>
+                <button @onclick="() => Do(Game.WithdrawAll())" class="rounded-full bg-slate-100 py-2 hover:bg-slate-200">Withdraw all</button>
             </div>
         </section>
     </div>
