@@ -90,7 +90,7 @@ public class GameStateService
             LastClaimUtc = p.ClaimTs is { } ct ? FromU(ct) : DateTime.UtcNow.AddDays(-1);
             Savings = p.Savings; SavingsAt = p.SavingsTs is { } st ? FromU(st) : DateTime.UtcNow; LoanBalance = p.LoanBalance; LoanApr = p.LoanApr; LoanPayment = p.LoanPayment;
             LoanAt = p.LoanTs is { } lt ? FromU(lt) : DateTime.UtcNow; CreditScore = p.CreditScore < 300 ? 650 : p.CreditScore;
-            _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); Traded = false;
+            _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); ActivitiesDone.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); Traded = false;
             LoadPortfolio(p.Portfolio);
             foreach (var l in await _db.GetProgress()) if (l.Completed)
             {
@@ -100,6 +100,7 @@ public class GameStateService
             }
             foreach (var r in await _db.GetQuizResults()) { QuizDone.Add(r.SkillId); if (r.Perfect) QuizPerfect.Add(r.SkillId); }
             Activity.AddRange((await _db.GetTransactions()).Select(t => new ActivityItem(t.Title, t.AmountDelta, t.Category)));
+            if (Activity.Any(a => a.Category == "trade")) Traded = true;
             _others.Clear();
             _others.AddRange((await _db.GetLeaderboard()).Where(b => b.Id != _db.UserId).Select(b => new Player(b.Username, b.AvatarUrl ?? "", b.Level, b.NetWorth > 0 ? b.NetWorth : b.VirtualBalance)));
             Loaded = true; SeedBadges(); SettleBank();
@@ -120,16 +121,20 @@ public class GameStateService
         }
         catch { }
     }
+
     public async Task ResetProgress()
     {
         try
         {
+            Traded = false;
+            ActivitiesDone.Clear();
             if (_db.Active && Loaded) await _db.ResetAll();
-            else { VirtualBalance = 12450; Xp = 9450; StreakDays = 5; Savings = 0; LoanBalance = 0; LoanApr = 0; LoanPayment = 0; CreditScore = 650; Traded = false; _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); }
+            else { VirtualBalance = 12450; Xp = 9450; StreakDays = 5; Savings = 0; LoanBalance = 0; LoanApr = 0; LoanPayment = 0; CreditScore = 650; _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); }
             await InitAsync(); Resort(); OnChange?.Invoke();
         }
         catch (Exception e) { Console.WriteLine(e.Message); SaveError = "Couldn't reset your progress."; OnChange?.Invoke(); }
     }
+
     public void DismissSaveError() { SaveError = null; OnChange?.Invoke(); }
 
     public void CompleteLesson(Skill s, int lesson, decimal delta, int xp)
@@ -182,7 +187,7 @@ public class GameStateService
     static DateTime FromU(long t) => DateTimeOffset.FromUnixTimeSeconds(t).UtcDateTime;
     static DateTime ToUtc(DateTime d) => d.Kind == DateTimeKind.Local ? d.ToUniversalTime() : DateTime.SpecifyKind(d, DateTimeKind.Utc);
 
-    // ---------- Bank & Loans ----------
+    // Bank & Loans
     public const int MonthSeconds = 60;                    // 1 real minute = 1 game month
     public const decimal SavingsApy = 0.045m;
     public decimal Savings { get; private set; }
@@ -257,7 +262,7 @@ public class GameStateService
         Savings = s - a; SavingsAt = DateTime.UtcNow; Apply(a, 0, "Withdraw from savings", "bank"); return null;
     }
 
-    // ---------- Market Simulator ----------
+    // Market Simulator
     static readonly Random Rng = new();
     public bool Bull { get; private set; } = true;
     public bool Traded { get; private set; }
@@ -309,17 +314,33 @@ public class GameStateService
     string SavePortfolio() => System.Text.Json.JsonSerializer.Serialize(Holdings.ToDictionary(h => h.Key, h => new[] { (decimal)h.Value, _basis.GetValueOrDefault(h.Key) }));
     void LoadPortfolio(string? json)
     {
-        try { foreach (var (k, v) in System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, decimal[]>>(json ?? "{}")!) { Holdings[k] = (int)v[0]; _basis[k] = v[1]; Traded = true; } } catch { }
+        try
+        {
+            var data = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, decimal[]>>(json ?? "{}");
+            if (data is null) return;
+            foreach (var (k, v) in data)
+            {
+                var qty = v.Length > 0 ? (int)v[0] : 0;
+                var basis = v.Length > 1 ? v[1] : 0m;
+                if (qty > 0)
+                {
+                    Holdings[k] = qty;
+                    _basis[k] = basis;
+                    Traded = true;
+                }
+            }
+        }
+        catch { }
     }
 
-    // ---------- Streak rules ----------
+    // Streak rules
     void CheckStreak()
     {
         if (StreakDays > 0 && (LastClaimUtc + Offset).Date < LocalToday.AddDays(-1))
         { StreakDays = 0; Activity.Insert(0, new("Streak lost. Start a new one today!", 0, "badge")); }
     }
 
-    // ---------- Quizzes ----------
+    // Quizzes
     public HashSet<int> QuizDone { get; } = new();
     public HashSet<int> QuizPerfect { get; } = new();
     public void QuizAnswer(Skill s, decimal delta, int xp, string title) => Apply(delta, xp, title, s.Name);
@@ -334,7 +355,7 @@ public class GameStateService
     }
     public int NextStep(Skill s) { var c = CompletedFor(s.Id); for (var i = 0; i < s.Lessons; i++) if (!c.Contains(i)) return i; return s.Lessons; }
 
-    // ---------- Activities ----------
+    // Activities
     public HashSet<int> ActivitiesDone { get; } = new();
     public bool AwardActivity(Skill s, decimal delta, int xp)
     {
@@ -342,7 +363,7 @@ public class GameStateService
         Apply(delta, xp, $"{s.Activity} complete", s.Name); return true;
     }
 
-    // ---------- Badges ----------
+    // Badges
     public int LessonsDone => _done.Values.Sum(x => x.Count);
     public int SkillsMastered => Skills.Count(k => CompletedFor(k.Id).Count >= k.Lessons);
     public static readonly Badge[] Badges =
