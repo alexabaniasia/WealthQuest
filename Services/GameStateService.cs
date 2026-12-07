@@ -90,7 +90,7 @@ public class GameStateService
             LastClaimUtc = p.ClaimTs is { } ct ? FromU(ct) : DateTime.UtcNow.AddDays(-1);
             Savings = p.Savings; SavingsAt = p.SavingsTs is { } st ? FromU(st) : DateTime.UtcNow; LoanBalance = p.LoanBalance; LoanApr = p.LoanApr; LoanPayment = p.LoanPayment;
             LoanAt = p.LoanTs is { } lt ? FromU(lt) : DateTime.UtcNow; CreditScore = p.CreditScore < 300 ? 650 : p.CreditScore;
-            _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear();
+            _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); Traded = false;
             LoadPortfolio(p.Portfolio);
             foreach (var l in await _db.GetProgress()) if (l.Completed)
             {
@@ -125,7 +125,7 @@ public class GameStateService
         try
         {
             if (_db.Active && Loaded) await _db.ResetAll();
-            else { VirtualBalance = 12450; Xp = 9450; StreakDays = 5; Savings = 0; LoanBalance = 0; LoanApr = 0; LoanPayment = 0; CreditScore = 650; _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); }
+            else { VirtualBalance = 12450; Xp = 9450; StreakDays = 5; Savings = 0; LoanBalance = 0; LoanApr = 0; LoanPayment = 0; CreditScore = 650; Traded = false; _done.Clear(); QuizDone.Clear(); QuizPerfect.Clear(); Holdings.Clear(); _basis.Clear(); Activity.Clear(); }
             await InitAsync(); Resort(); OnChange?.Invoke();
         }
         catch (Exception e) { Console.WriteLine(e.Message); SaveError = "Couldn't reset your progress."; OnChange?.Invoke(); }
