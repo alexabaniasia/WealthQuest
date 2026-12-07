@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using WealthQuest.Models;
 
 namespace WealthQuest.Services;
 
