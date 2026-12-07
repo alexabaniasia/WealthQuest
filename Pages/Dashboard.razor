@@ -10,7 +10,7 @@
         </div>
         <div class="text-[120px] leading-none select-none drop-shadow-lg">🐷</div>
     </section>
-    <div class="grid grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         @foreach (var s in Game.Skills)
         {
             <SkillModuleCard Skill="s" Completed="Game.CompletedFor(s.Id)" QuizDone="Game.QuizDone.Contains(s.Id)" OnStart="() => Start(s)" />

@@ -7,10 +7,10 @@
 
 @if (!_ready)
 {
-    <div class="min-h-screen grid grid-cols-[240px_1fr_320px] gap-5 p-5 max-w-[1600px] mx-auto animate-pulse">
-        <div class="bg-white rounded-3xl h-[calc(100vh-2.5rem)]"></div>
+    <div class="min-h-screen grid grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)_320px] gap-5 p-3 sm:p-5 max-w-[1600px] mx-auto animate-pulse">
+        <div class="hidden xl:block bg-white rounded-3xl h-[calc(100vh-2.5rem)]"></div>
         <div class="flex flex-col gap-5"><div class="bg-white rounded-3xl h-20"></div><div class="bg-white rounded-3xl h-56"></div>
-            <div class="grid grid-cols-3 gap-5">@for (var i = 0; i < 6; i++) { <div class="bg-white rounded-3xl h-44"></div> }</div></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">@for (var i = 0; i < 6; i++) { <div class="bg-white rounded-3xl h-44"></div> }</div></div>
         <div class="flex flex-col gap-5"><div class="bg-white rounded-3xl h-32"></div><div class="bg-white rounded-3xl h-72"></div></div>
     </div>
 }
@@ -37,16 +37,17 @@ else if (Game.LoadError is not null)
 }
 else
 {
-    <div class="min-h-screen grid grid-cols-[240px_1fr_320px] grid-rows-[auto_1fr] gap-5 p-5 max-w-[1600px] mx-auto">
-        <div class="row-span-2"><SidebarNav /></div>
-        <div class="col-span-2"><TopStatsHeader /></div>
-        <main>@Body</main>
+    <div class="min-h-screen grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px] lg:grid-rows-[auto_auto_1fr] xl:grid-rows-[auto_1fr] gap-5 px-3 pt-3 pb-24 sm:px-5 sm:pt-5 sm:pb-24 lg:p-5 max-w-[1600px] mx-auto">
+        <div class="hidden lg:block lg:row-span-3 xl:row-span-2"><SidebarNav /></div>
+        <div class="min-w-0 xl:col-span-2"><TopStatsHeader /></div>
+        <main class="min-w-0">@Body</main>
         <RightUtilityPanel />
     </div>
+    <MobileNav />
 }
 @if (Game.SaveError is not null)
 {
-    <div class="pop fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-full bg-rose-500 text-white font-bold pl-6 pr-2 py-2 shadow-lg flex items-center gap-3">
+    <div class="pop fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-full bg-rose-500 text-white font-bold pl-6 pr-2 py-2 shadow-lg flex items-center gap-3">
         @Game.SaveError @if (Game.SessionExpired) { <button @onclick="SignOut" class="rounded-full bg-white text-rose-600 px-4 py-1.5 text-sm">Log in again</button> } <button @onclick="Game.DismissSaveError" class="rounded-full bg-white/20 hover:bg-white/30 px-4 py-1.5 text-sm">Dismiss</button>
     </div>
 }

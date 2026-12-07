@@ -4,7 +4,7 @@
 <div class="flex flex-col gap-5">
     <section class="bg-white rounded-3xl shadow-sm p-8">
         <h2 class="text-2xl font-extrabold">The Vault </h2>
-        <div class="grid grid-cols-3 gap-4 mt-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
             <div class="rounded-2xl bg-emerald-50 p-4"><p class="text-xs font-bold text-emerald-600">CASH</p><p class="text-2xl font-extrabold tabular-nums">@Game.VirtualBalance.ToString("C0")</p></div>
             <div class="rounded-2xl bg-lav/30 p-4"><p class="text-xs font-bold text-violet-600">INVESTED</p><p class="text-2xl font-extrabold tabular-nums">@Game.Invested.ToString("C0")</p></div>
             <div class="rounded-2xl bg-gold/30 p-4"><p class="text-xs font-bold text-amber-600">NET WORTH</p><p class="text-2xl font-extrabold tabular-nums">@Game.NetWorth.ToString("C0")</p></div>
@@ -14,7 +14,7 @@
     </section>
     <section class="bg-white rounded-3xl shadow-sm p-8">
         <h3 class="text-xl font-extrabold mb-4">Badges (@Unlocked / @GameStateService.Badges.Length)</h3>
-        <div class="grid grid-cols-3 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
             @foreach (var b in GameStateService.Badges)
             {
                 var on = b.Unlocked(Game);

@@ -15,7 +15,7 @@
         </div>
     </section>
     @if (_msg is not null) { <p class="pop rounded-2xl bg-white shadow-sm px-5 py-3 font-bold text-rose-500">@_msg</p> }
-    <div class="grid grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         @foreach (var s in Game.Market)
         {
             var sym = s.Symbol; var own = Game.Holdings.GetValueOrDefault(sym); var chg = (s.Price - s.Prev) / s.Prev * 100;
